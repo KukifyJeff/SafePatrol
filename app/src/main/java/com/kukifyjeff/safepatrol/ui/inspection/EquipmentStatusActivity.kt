@@ -9,7 +9,6 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
-import androidx.core.graphics.toColorInt
 import androidx.lifecycle.lifecycleScope
 import com.kukifyjeff.safepatrol.AppDatabase
 import com.kukifyjeff.safepatrol.BaseActivity
@@ -73,9 +72,15 @@ class EquipmentStatusActivity : BaseActivity() {
         withContext(Dispatchers.Main) {
             val blueColor =
                 ContextCompat.getColor(this@EquipmentStatusActivity, R.color.blue_primary)
-            val colorRun = ColorStateList.valueOf("#E53935".toColorInt())
-            val colorMaint = ColorStateList.valueOf("#43A047".toColorInt())
-            val colorStandby = ColorStateList.valueOf("#9E9E9E".toColorInt())
+            val colorRun = ColorStateList.valueOf(
+                ContextCompat.getColor(this@EquipmentStatusActivity, R.color.primary)
+            )
+            val colorMaint = ColorStateList.valueOf(
+                ContextCompat.getColor(this@EquipmentStatusActivity, R.color.error)
+            )
+            val colorStandby = ColorStateList.valueOf(
+                ContextCompat.getColor(this@EquipmentStatusActivity, R.color.tertiary)
+            )
             val colorBlue = ColorStateList.valueOf(blueColor)
 
             equipments.filter { it.statusRequired }.forEach { eq ->
@@ -114,10 +119,15 @@ class EquipmentStatusActivity : BaseActivity() {
                     btnConfirm.isEnabled =
                         selectedStatuses.size == equipments.count { it.statusRequired }
 
+                    val defaultText = ContextCompat.getColor(this@EquipmentStatusActivity, R.color.equipment_unselected_text)
+                    btnRun.setTextColor(defaultText)
+                    btnMaint.setTextColor(defaultText)
+                    btnStandby.setTextColor(defaultText)
                     // Update button tint colors dynamically
                     when (status) {
                         "运行" -> {
                             btnRun.setBackgroundTintList(colorRun)
+                            btnRun.setTextColor(ContextCompat.getColor(this@EquipmentStatusActivity, R.color.on_primary))
                             btnMaint.setBackgroundTintList(colorBlue)
                             btnStandby.setBackgroundTintList(colorBlue)
                         }
@@ -125,6 +135,7 @@ class EquipmentStatusActivity : BaseActivity() {
                         "检修" -> {
                             btnRun.setBackgroundTintList(colorBlue)
                             btnMaint.setBackgroundTintList(colorMaint)
+                            btnMaint.setTextColor(ContextCompat.getColor(this@EquipmentStatusActivity, R.color.on_error))
                             btnStandby.setBackgroundTintList(colorBlue)
                         }
 
@@ -132,6 +143,7 @@ class EquipmentStatusActivity : BaseActivity() {
                             btnRun.setBackgroundTintList(colorBlue)
                             btnMaint.setBackgroundTintList(colorBlue)
                             btnStandby.setBackgroundTintList(colorStandby)
+                            btnStandby.setTextColor(ContextCompat.getColor(this@EquipmentStatusActivity, R.color.on_tertiary))
                         }
                     }
                 }

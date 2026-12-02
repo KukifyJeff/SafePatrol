@@ -21,10 +21,13 @@
         tools:ignore="ManifestResource">
 
 
-        <activity android:name=".ui.route.RouteSelectActivity" />
+        <activity
+            android:name=".ui.route.RouteSelectActivity"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.admin.AdminActivity" />
         <activity android:name=".ui.admin.DBUpdateActivity" />
         <activity android:name=".ui.main.HomeActivity" />
+        <activity android:name=".ui.main.InspectionDetailsActivity" android:exported="false" />
         <activity android:name=".ui.inspection.NfcReaderActivity" />
         <activity android:name=".ui.inspection.InspectionActivity" />
         <activity android:name=".ui.main.ActivateActivity" />

@@ -50,7 +50,7 @@ class NfcReaderActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_nfc_reader)
-        ContextCompat.getColor(this, R.color.blue_primary).also {
+        ContextCompat.getColor(this, R.color.surface).also {
             @Suppress("DEPRECATION")
             window.statusBarColor = it
         }

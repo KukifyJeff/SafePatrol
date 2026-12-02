@@ -2,10 +2,12 @@
 
 <androidx.constraintlayout.widget.ConstraintLayout android:id="@+id/itemRoot"
     android:layout_width="match_parent"
-    android:layout_height="56dp"
-    android:paddingStart="16dp"
-    android:paddingEnd="16dp"
-    android:background="?attr/selectableItemBackground"
+    android:layout_height="wrap_content"
+    android:minHeight="72dp"
+    android:paddingStart="18dp"
+    android:paddingEnd="18dp"
+    android:background="@drawable/bg_admin_item"
+    android:foreground="?attr/selectableItemBackground"
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
 
@@ -16,7 +18,7 @@
         android:text="Title"
         android:textSize="16sp"
         android:textStyle="bold"
-        android:textColor="@android:color/black"
+        android:textColor="@color/text_primary"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -29,7 +31,7 @@
         android:layout_height="wrap_content"
         android:text="Subtitle"
         android:textSize="12sp"
-        android:textColor="#888888"
+        android:textColor="@color/text_secondary"
         app:layout_constraintTop_toBottomOf="@id/tvTitle"
         app:layout_constraintStart_toStartOf="@id/tvTitle"
         app:layout_constraintEnd_toStartOf="@+id/ivArrow" />

@@ -74,15 +74,8 @@ class PointStatusAdapter(
             text = slot.name
             textSize = 14f
         }
-//        val tvStatus = TextView(ctx).apply {
-//            text =
-//                if (slot.done) ctx.getString(R.string.point_slot_status_done, slot.timeText ?: "")
-//                else ctx.getString(R.string.point_slot_status_pending)
-//            textSize = 14f
-//        }
 
         row.addView(tvName)
-//        row.addView(tvStatus)
         return row
     }
 

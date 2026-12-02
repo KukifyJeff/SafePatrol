@@ -3,23 +3,25 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="8dp"
-    app:cardBackgroundColor="@color/card_bg"
-    app:cardCornerRadius="8dp"
-    app:strokeColor="#DDDDDD"
+    android:layout_marginBottom="12dp"
+    app:cardBackgroundColor="@color/surface_container_low"
+    app:cardCornerRadius="24dp"
+    app:cardElevation="0dp"
+    app:strokeColor="@color/outline_variant"
     app:strokeWidth="1dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:padding="10dp">
+        android:padding="18dp">
 
         <TextView
             android:id="@+id/tvLabel"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="• 数值项（单位）"
+            android:textColor="@color/text_primary"
             android:textSize="18sp"
             android:textStyle="bold" />
 
@@ -29,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="范围：- ~ -"
-            android:textColor="#666"
+            android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
         <LinearLayout
@@ -47,17 +49,25 @@
 <!--                android:text="−0.1"-->
 <!--                android:textSize="14sp" />-->
 
-            <EditText
-                android:id="@+id/etValue"
+            <com.google.android.material.textfield.TextInputLayout
                 android:layout_width="0dp"
-                android:layout_height="56dp"
-                android:layout_marginStart="8dp"
-                android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:gravity="center"
-                android:hint="0"
-                android:inputType="numberDecimal|numberSigned"
-                android:textSize="18sp" />
+                app:boxBackgroundMode="outline"
+                app:boxCornerRadiusBottomEnd="16dp"
+                app:boxCornerRadiusBottomStart="16dp"
+                app:boxCornerRadiusTopEnd="16dp"
+                app:boxCornerRadiusTopStart="16dp">
+
+                <com.google.android.material.textfield.TextInputEditText
+                    android:id="@+id/etValue"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:hint="输入数值"
+                    android:inputType="numberDecimal|numberSigned"
+                    android:minHeight="56dp"
+                    android:textSize="18sp" />
+            </com.google.android.material.textfield.TextInputLayout>
 
 <!--            <Button-->
 <!--                android:id="@+id/btnPlus"-->
@@ -123,16 +133,16 @@
 
 <!--        </LinearLayout>-->
 
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnConfirmNumber"
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:layout_gravity="center"
             android:layout_marginTop="12dp"
-            android:backgroundTint="@color/teal_700"
+            android:backgroundTint="@color/secondary"
             android:text="确认数值"
-            android:textColor="@android:color/white"
-            android:textSize="18sp" />
+            android:textColor="@color/on_secondary"
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/tvStatus"
@@ -140,6 +150,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:text="状态：--"
+            android:textColor="@color/text_secondary"
             android:textSize="13sp" />
 
 

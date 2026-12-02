@@ -1,0 +1,13 @@
+equipmentId,itemId,itemName,type,unit,required,minValue,maxValue,freqHours,requiredInStandby
+DEV-A-P01E01,DEV-A-P01E01I01,运行状态正常,BOOLEAN,,yes,,,,no
+DEV-A-P01E02,DEV-A-P01E02I01,运行状态正常,BOOLEAN,,yes,,,,no
+DEV-A-P02E01,DEV-A-P02E01I01,运行状态正常,BOOLEAN,,yes,,,,no
+DEV-A-P02E02,DEV-A-P02E02I01,运行状态正常,BOOLEAN,,yes,,,,no
+DEV-A-P03E01,DEV-A-P03E01I01,运行状态正常,BOOLEAN,,yes,,,,no
+DEV-A-P03E02,DEV-A-P03E02I01,运行状态正常,BOOLEAN,,yes,,,,no
+DEV-B-P01E01,DEV-B-P01E01I01,运行状态正常,BOOLEAN,,yes,,,2,no
+DEV-B-P01E02,DEV-B-P01E02I01,运行状态正常,BOOLEAN,,yes,,,2,no
+DEV-B-P02E01,DEV-B-P02E01I01,运行状态正常,BOOLEAN,,yes,,,4,no
+DEV-B-P02E02,DEV-B-P02E02I01,运行状态正常,BOOLEAN,,yes,,,4,no
+DEV-B-P03E01,DEV-B-P03E01I01,运行状态正常,BOOLEAN,,yes,,,8,no
+DEV-B-P03E02,DEV-B-P03E02I01,运行状态正常,BOOLEAN,,yes,,,8,no

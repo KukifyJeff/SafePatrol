@@ -3,6 +3,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/surface"
     android:padding="20dp">
 
     <TextView
@@ -10,15 +11,16 @@
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="数据库管理"
+        android:textColor="@color/text_primary"
         android:textSize="22sp"
         android:textStyle="bold"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"/>
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnSelectDb"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="56dp"
         android:text="选择数据库文件"
         app:layout_constraintTop_toBottomOf="@id/tvTitle"
         app:layout_constraintStart_toStartOf="parent"
@@ -36,20 +38,20 @@
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_marginTop="12dp"/>
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnValidate"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="56dp"
         android:text="校验数据库"
         app:layout_constraintTop_toBottomOf="@id/tvFilePath"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         android:layout_marginTop="20dp"/>
 
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btnImport"
         android:layout_width="0dp"
-        android:layout_height="wrap_content"
+        android:layout_height="56dp"
         android:text="导入并替换数据库"
         app:layout_constraintTop_toBottomOf="@id/btnValidate"
         app:layout_constraintStart_toStartOf="parent"
@@ -61,7 +63,8 @@
         android:layout_width="0dp"
         android:layout_height="0dp"
         android:layout_marginTop="20dp"
-        android:background="#11000000"
+        android:background="@drawable/bg_admin_item"
+        android:clipToPadding="false"
         app:layout_constraintTop_toBottomOf="@id/btnImport"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
@@ -71,10 +74,10 @@
             android:id="@+id/tvStatus"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:padding="16dp"
             android:text="状态信息..."
-            android:textSize="14sp"
-            android:padding="10dp" />
-
+            android:textColor="@color/text_primary"
+            android:textSize="14sp" />
     </ScrollView>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

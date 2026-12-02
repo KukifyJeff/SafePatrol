@@ -6,26 +6,28 @@ import android.content.Intent
 import android.os.Bundle
 import android.util.Log
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
-import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import androidx.recyclerview.widget.LinearLayoutManager
 import com.kukifyjeff.safepatrol.AppDatabase
 import com.kukifyjeff.safepatrol.BaseActivity
-import com.kukifyjeff.safepatrol.ui.review.PointRecordActivity
 import com.kukifyjeff.safepatrol.R
 import com.kukifyjeff.safepatrol.databinding.ActivityHomeBinding
+import com.kukifyjeff.safepatrol.databinding.ItemRoundOverviewBinding
 import com.kukifyjeff.safepatrol.utils.ShiftUtils
 import com.kukifyjeff.safepatrol.utils.SlotUtils
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZoneId
 import java.util.Locale
 import android.os.Environment
 
@@ -34,21 +36,29 @@ class HomeActivity : BaseActivity() {
     private lateinit var binding: ActivityHomeBinding
     private var sessionId: Long = 0L
     private val db by lazy { AppDatabase.get(this) }
+    private val pointStatusRepository by lazy { PointStatusRepository(applicationContext, db) }
 
 
     private lateinit var routeId: String
     private lateinit var routeName: String
     private lateinit var operatorId: String
+    private lateinit var operatorName: String
     private lateinit var exportPassword: String
     private val debugExportToDownloads = true
 
-    private lateinit var adapter: PointStatusAdapter
+    private var pointStatuses: List<PointStatusUi> = emptyList()
+    private var refreshJob: Job? = null
+    private var clockJob: Job? = null
+    private var sessionWindowStart: Long? = null
+    private var loadedWindowStart: Long? = null
+    private var statusesLoaded = false
+    private val roundCards = mutableMapOf<Int, ItemRoundOverviewBinding>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityHomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        ContextCompat.getColor(this, R.color.blue_primary).also { window.statusBarColor = it }
+        window.statusBarColor = androidx.core.content.ContextCompat.getColor(this, R.color.surface)
 
         exportPassword = com.kukifyjeff.safepatrol.config.ConfigLoader
             .getExportPassword(this, default = "G7v#pK9!sX2qLm4@")
@@ -56,136 +66,39 @@ class HomeActivity : BaseActivity() {
         routeId = intent.getStringExtra("routeId") ?: ""
         routeName = intent.getStringExtra("routeName") ?: ""
         operatorId = intent.getStringExtra("operatorId") ?: ""
-        val operatorName = intent.getStringExtra("operatorName") ?: ""
-
-        val shift = ShiftUtils.resolveCurrentShift()
-        val shiftValue = ShiftUtils.currentShiftValue()
-        val today =
-            java.text.SimpleDateFormat("yyyy-MM-dd", Locale.getDefault()).format(java.util.Date())
-        binding.tvHeader.text = getString(
-            R.string.homepage_header,
-            routeName,
-            operatorName,
-            today,
-            shiftValue,
-            shift.name,
-            shift.rangeText
-        )
-        // RecyclerView 基本设置
-        binding.rvPoints.layoutManager = LinearLayoutManager(this)
-        adapter = PointStatusAdapter(
-            data = emptyList(),
-            onClickPoint = { pointUi ->
-                // 可以先简单处理，例如弹个Toast
-//                Toast.makeText(this, "点击了点位：${pointUi.name}", Toast.LENGTH_SHORT).show()
-            },
-            onViewRecordsClick = { pointUi ->
-                val intent = Intent(this, PointRecordActivity::class.java).apply {
-                    putExtra("pointId", pointUi.equipmentId)
-                    putExtra("pointName", pointUi.name)
-                    putExtra("freqHours", pointUi.freqHours)
-                    putExtra("shiftName", shift.name + shift.rangeText)
-                }
-                startActivity(intent)
-            }
-        )
-        binding.rvPoints.adapter = adapter
-
-        // 创建（或更新）本次巡检 session（按当前路线路线/工号/班次）
+        operatorName = intent.getStringExtra("operatorName") ?: ""
+        binding.btnScan.isEnabled = false
         lifecycleScope.launch {
-            // 为简单起见，每次进入页面都新建一个 session；后续可按需复用
-            sessionId = db.inspectionDao().insertSession(
-                com.kukifyjeff.safepatrol.data.db.entities.InspectionSessionEntity(
-                    routeId = routeId,
-                    routeName = routeName,
-                    operatorId = operatorId,
-                    shiftId = shift.id
-                )
-            )
-
-            // 初次加载
-            refreshPointStatuses()
+            try {
+                ensureSession()
+                binding.btnScan.isEnabled = true
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.e("HomeActivity", "创建巡检会话失败", e)
+                Toast.makeText(this@HomeActivity, "创建巡检会话失败：${e.message}", Toast.LENGTH_LONG).show()
+            }
         }
 
-        // 按钮
-        binding.btnClearData.setOnClickListener {
-            // 第一次确认
-            AlertDialog.Builder(this)
-                .setTitle("确认删除？")
-                .setMessage("此操作将清除所有巡检会话、记录与检查项，且不可恢复。是否继续？")
-                .setNegativeButton("取消", null)
-                .setPositiveButton("继续") { _, _ ->
-                    // 第二次确认：输入“删除”
-                    val input = EditText(this).apply {
-                        hint = "请输入：删除"
-                    }
-                    AlertDialog.Builder(this)
-                        .setTitle("二次确认")
-                        .setMessage("为避免误操作，请输入“删除”两个字确认。")
-                        .setView(input)
-                        .setNegativeButton("取消", null)
-                        .setPositiveButton("确认") { _, _ ->
-                            val text = input.text?.toString()?.trim()
-                            if (text == "删除") {
-                                lifecycleScope.launch {
-                                    try {
-                                        val newSessionId = withContext(Dispatchers.IO) {
-                                            val dao = db.inspectionDao()
-                                            // 顺序很重要：先删子表再删父表
-                                            dao.deleteAllRecordItems()
-                                            dao.deleteAllRecords()
-                                            dao.deleteAllSessions()
-
-                                            // 清空后立即创建一个新的 session，避免后续依赖 sessionId 的逻辑崩溃
-                                            val shiftNow = ShiftUtils.resolveCurrentShift()
-                                            dao.insertSession(
-                                                com.kukifyjeff.safepatrol.data.db.entities.InspectionSessionEntity(
-                                                    routeId = routeId,
-                                                    routeName = routeName,
-                                                    operatorId = operatorId,
-                                                    shiftId = shiftNow.id
-                                                )
-                                            )
-                                        }
-                                        // 删除应用私有 Documents 文件夹下的所有文件
-                                        val docsDir =
-                                            getExternalFilesDir(android.os.Environment.DIRECTORY_DOCUMENTS)
-                                        if (docsDir != null && docsDir.exists() && docsDir.isDirectory) {
-                                            docsDir.listFiles()?.forEach { file ->
-                                                try {
-                                                    file.deleteRecursively()
-                                                } catch (_: Exception) {
-                                                }
-                                            }
-                                        }
-                                        // 更新当前持有的 sessionId
-                                        sessionId = newSessionId
-
-                                        Toast.makeText(
-                                            this@HomeActivity,
-                                            "已清除所有点检记录，并已创建新的会话",
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                        // 刷新首页状态
-                                        refreshPointStatuses()
-                                    } catch (e: Exception) {
-                                        Toast.makeText(
-                                            this@HomeActivity,
-                                            "删除失败：" + (e.message ?: "未知错误"),
-                                            Toast.LENGTH_LONG
-                                        ).show()
-                                    }
-                                }
-                            } else {
-                                Toast.makeText(this, "输入不正确，已取消", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                        .show()
-                }
-                .show()
+        binding.cardRoundOverview.setOnClickListener {
+            startActivity(Intent(this, InspectionDetailsActivity::class.java).putExtra("routeId", routeId))
+            overridePendingTransition(R.anim.page_enter_from_right, R.anim.page_exit_to_left)
         }
+        binding.cardRoundOverview.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
+            if (binding.roundCardContent.minimumHeight != view.width) {
+                binding.roundCardContent.minimumHeight = view.width
+            }
+        }
+        renderPoints(System.currentTimeMillis())
         binding.btnScan.setOnClickListener {
             lifecycleScope.launch {
+                try {
+                    ensureSession()
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    Log.e("HomeActivity", "创建巡检会话失败", e)
+                    Toast.makeText(this@HomeActivity, "创建巡检会话失败：${e.message}", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
                 val dao = db.inspectionDao()
 
                 val latestTs = withContext(Dispatchers.IO) {
@@ -391,128 +304,132 @@ class HomeActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        // 返回时刷新一次（比如提交完成返回）
-        lifecycleScope.launch { refreshPointStatuses() }
+        requestRefresh()
+        clockJob = lifecycleScope.launch {
+            var lastMinute = Long.MIN_VALUE
+            while (true) {
+                val now = System.currentTimeMillis()
+                updateTime(now)
+                val minute = now / 60_000
+                if (lastMinute != Long.MIN_VALUE && minute != lastMinute) requestRefresh()
+                lastMinute = minute
+                delay(1_000)
+            }
+        }
+    }
+
+    override fun onPause() {
+        clockJob?.cancel()
+        refreshJob?.cancel()
+        super.onPause()
+    }
+
+    private suspend fun ensureSession() {
+        val now = java.time.ZonedDateTime.now()
+        val windowStart = ShiftUtils.currentShiftWindowMillis(now).startMs
+        if (sessionId != 0L && sessionWindowStart == windowStart &&
+            db.inspectionDao().getSessionById(sessionId) != null
+        ) return
+        val shift = ShiftUtils.resolveCurrentShift(now.toLocalTime())
+        sessionId = db.inspectionDao().insertSession(
+            com.kukifyjeff.safepatrol.data.db.entities.InspectionSessionEntity(
+                routeId = routeId,
+                routeName = routeName,
+                operatorId = operatorId,
+                shiftId = shift.id
+            )
+        )
+        sessionWindowStart = windowStart
+    }
+
+    private fun updateTime(now: Long) {
+        val zoned = Instant.ofEpochMilli(now).atZone(ZoneId.systemDefault())
+        val shift = ShiftUtils.resolveCurrentShift(zoned.toLocalTime())
+        binding.tvHeader.text = getString(
+            R.string.homepage_header, routeName, operatorName,
+            zoned.toLocalDate().toString(), ShiftUtils.currentShiftValue(zoned),
+            shift.name, shift.rangeText
+        )
+        binding.tvCurrentTime.text = java.text.SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault())
+            .format(java.util.Date(now))
+        updateRoundCards(now)
+    }
+
+    private fun setRoundFrequencies(frequencies: List<Int>) {
+        binding.roundsContainer.removeAllViews()
+        roundCards.clear()
+        val spacing = (8 * resources.displayMetrics.density + 0.5f).toInt()
+        frequencies.forEachIndexed { index, frequency ->
+            val card = ItemRoundOverviewBinding.inflate(layoutInflater, binding.roundsContainer, false)
+            card.tvFrequency.text = getString(R.string.round_frequency_format, frequency)
+            val params = card.root.layoutParams as LinearLayout.LayoutParams
+            if (index > 0) params.marginStart = spacing
+            binding.roundsContainer.addView(card.root)
+            roundCards[frequency] = card
+        }
+        binding.tvRoundsEmpty.visibility = if (frequencies.isEmpty()) View.VISIBLE else View.GONE
+        binding.tvRoundsEmpty.setText(
+            if (statusesLoaded) R.string.no_round_frequencies else R.string.loading_rounds
+        )
+        updateRoundCards(System.currentTimeMillis())
+    }
+
+    private fun updateRoundCards(now: Long) {
+        roundCards.forEach { (frequency, card) ->
+            val total = 8 / frequency
+            val current = SlotUtils.getSlotIndex(frequency, now)
+            card.tvRound.text = getString(R.string.round_number_format, current, total)
+            card.roundIndicator.max = total
+            card.roundIndicator.progress = current
+        }
+    }
+
+    private fun requestRefresh() {
+        refreshJob?.cancel()
+        val windowStart = ShiftUtils.currentShiftWindowMillis().startMs
+        if (loadedWindowStart != windowStart) {
+            pointStatuses = emptyList()
+            statusesLoaded = false
+            setRoundFrequencies(emptyList())
+            renderPoints(System.currentTimeMillis())
+        }
+        refreshJob = lifecycleScope.launch {
+            try {
+                refreshPointStatuses()
+            } catch (e: Exception) {
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                Log.e("HomeActivity", "加载巡检状态失败", e)
+                Toast.makeText(this@HomeActivity, "加载巡检状态失败：${e.message}", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    private fun renderPoints(now: Long) {
+        val progress = currentRoundProgress(pointStatuses) { SlotUtils.getSlotIndex(it, now) }
+        binding.tvProgress.text = if (statusesLoaded) {
+            getString(R.string.round_progress_format, progress.completed, progress.total, progress.percentage)
+        } else {
+            getString(R.string.loading_inspection_status)
+        }
+        binding.progressRound.progress = progress.percentage
     }
 
     private suspend fun refreshPointStatuses() {
-        val points = withContext(Dispatchers.IO) {
-            db.pointDao().getByRoute(routeId)
+        val snapshot = pointStatusRepository.load(routeId)
+        if (ShiftUtils.currentShiftWindowMillis().startMs != snapshot.windowStart) {
+            requestRefresh()
+            return
         }
-
-        // 获取当前班次时间窗
-        val window = ShiftUtils.currentShiftWindowMillis()
-
-        val uiList = withContext(Dispatchers.IO) {
-            points.map { point ->
-                // 获取该点下的所有设备
-                val equipments = db.equipmentDao().getByPoint(point.pointId)
-
-                // 获取该点下所有检查项
-                val allCheckItems = equipments.flatMap { eq ->
-                    db.checkItemDao().getByEquipment(eq.equipmentId)
-                }
-
-                // 获取频率最高（间隔最短）的频次
-                val highestFreq =
-                    if (allCheckItems.isNotEmpty()) allCheckItems.minOf { it.freqHours } else 8
-                val expectedSlotCount = when (highestFreq) {
-                    2 -> 4
-                    4 -> 2
-                    8 -> 1
-                    else -> 1
-                }
-
-                // 只保留最高频率的检查项
-                val targetCheckItems = allCheckItems.filter { it.freqHours == highestFreq }
-
-                // 构建槽位状态表
-                val slotStatusMap = mutableMapOf<Int, Long>()
-
-                // 查询当前点位所有最高频率检查项的所有记录（在当前班次窗口中）
-                for (checkItem in targetCheckItems) {
-                    // 先获取在时间窗内的记录（inspection_records）
-                    val records = db.inspectionDao().getInspectionRecordsForCheckItemInWindow(
-                        checkItemId = checkItem.itemId,
-                        startMs = window.startMs,
-                        endMs = window.endMs
-                    )
-
-                    if (records.isEmpty()) continue
-
-                    // 建立 recordId -> timestamp 映射
-                    val recordTimestampMap = records.associate { it.recordId to it.timestamp }
-                    val recordIds = recordTimestampMap.keys.toList()
-
-                    // 批量查询这些记录对应的 item（inspection_record_items）
-                    val items = db.inspectionDao().getItemsForRecordIds(recordIds)
-
-                    // 过滤出属于当前检查项的 item 并按 record 的时间计算 slot
-                    for (item in items) {
-                        // 忽略系统日志条目
-                        if (item.itemId == "-1" || item.equipmentId == "-1") {
-                            Log.d(
-                                "FuckHomeActivity",
-                                "⏭ Skipped system item for point=${point.pointId}"
-                            )
-                            continue
-                        }
-
-                        if (item.itemId != checkItem.itemId) continue
-
-                        val recTs = recordTimestampMap[item.recordId] ?: continue
-                        val slotIdx = SlotUtils.getSlotIndex(highestFreq, recTs)
-                        slotStatusMap[slotIdx] = recTs
-                        Log.d(
-                            "FuckHomeActivity",
-                            "✅ Point=${point.pointId}, CheckItem=${checkItem.itemId}, Slot=$slotIdx (recordId=${item.recordId})"
-                        )
-                    }
-                }
-
-                // 输出每个槽位状态（勾选 or 未检）
-                val slots = (1..expectedSlotCount).map { slotIdx ->
-                    val ts = slotStatusMap[slotIdx]
-                    val isChecked = ts != null
-                    val slotChinese = slotIndexToChinese(slotIdx)
-                    val title = if (isChecked) {
-                        val timeStr = hhmm(ts)
-                        getString(R.string.point_slot_status_done, slotChinese, timeStr)
-                    } else {
-                        getString(R.string.point_slot_status_pending, slotChinese)
-                    }
-                    SlotStatus(title, isChecked, null)
-                }
-
-                // 更新 UI：点位名称
-                PointStatusUi(
-                    equipmentId = point.pointId,
-                    name = point.name,
-                    location = point.location,
-                    freqHours = highestFreq,
-                    slots = slots
-                )
-            }
-        }
-
-        withContext(Dispatchers.Main) {
-            adapter.submitList(uiList)
-        }
+        pointStatuses = snapshot.points
+        loadedWindowStart = snapshot.windowStart
+        statusesLoaded = true
+        if (roundCards.keys.toList() != snapshot.frequencies) setRoundFrequencies(snapshot.frequencies)
+        else binding.tvRoundsEmpty.setText(R.string.no_round_frequencies)
+        renderPoints(System.currentTimeMillis())
     }
 
     // 将时间戳格式化为 HH:mm
     private fun hhmm(ts: Long): String = java.text.SimpleDateFormat("HH:mm", Locale.getDefault())
         .format(java.util.Date(ts))
 
-}
-
-// 槽位数字转中文：1->一, 2->二, 3->三, 4->四
-private fun slotIndexToChinese(idx: Int): String {
-    return when (idx) {
-        1 -> "一"
-        2 -> "二"
-        3 -> "三"
-        4 -> "四"
-        else -> idx.toString()
-    }
 }

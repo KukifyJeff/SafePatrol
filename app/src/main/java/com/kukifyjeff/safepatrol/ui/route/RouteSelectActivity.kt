@@ -4,11 +4,14 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.ArrayAdapter
 import android.widget.Toast
-import androidx.core.graphics.toColorInt
 import androidx.lifecycle.lifecycleScope
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import com.kukifyjeff.safepatrol.AppDatabase
 import com.kukifyjeff.safepatrol.BaseActivity
 import com.kukifyjeff.safepatrol.CsvBootstrapper
+import com.kukifyjeff.safepatrol.R
 import com.kukifyjeff.safepatrol.data.db.entities.EmployeeEntity
 import com.kukifyjeff.safepatrol.databinding.ActivityRouteSelectBinding
 import com.kukifyjeff.safepatrol.ui.main.ConfirmSystemTimeActivity
@@ -41,8 +44,15 @@ class RouteSelectActivity : BaseActivity() {
         }
         binding = ActivityRouteSelectBinding.inflate(layoutInflater)
         setContentView(binding.root)
-        val statusColor = "#CD9DB9EF".toColorInt() // AARRGGBB
-        statusColor.also { window.statusBarColor = it }
+        window.statusBarColor = androidx.core.content.ContextCompat.getColor(this, R.color.surface)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.root) { view, insets ->
+            val bottomInset = maxOf(
+                insets.getInsets(WindowInsetsCompat.Type.navigationBars()).bottom,
+                insets.getInsets(WindowInsetsCompat.Type.ime()).bottom
+            )
+            view.updatePadding(bottom = bottomInset)
+            insets
+        }
         loadOrImportRoutes()
 
         var headerClickCount = 0

@@ -58,10 +58,10 @@ object ShiftUtils {
 
     /** 计算某天某班次的当班值（甲乙丙丁戊） */
     fun getValueOnShift(date: LocalDate, shiftName: String): String {
-        val daysDiff = ChronoUnit.DAYS.between(initialDate, date).toInt()
+        val daysDiff = ChronoUnit.DAYS.between(initialDate, date)
         val baseValue = initialShiftMap[shiftName] ?: error("班次不存在")
         val startIndex = shiftValues.indexOf(baseValue)
-        val valueIndex = (startIndex + daysDiff) % shiftValues.size
+        val valueIndex = Math.floorMod(daysDiff + startIndex, shiftValues.size.toLong()).toInt()
         return shiftValues[valueIndex]
     }
 

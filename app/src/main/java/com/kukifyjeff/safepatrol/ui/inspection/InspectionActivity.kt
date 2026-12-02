@@ -73,7 +73,7 @@ class InspectionActivity : BaseActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_inspection)
-        val toolbar = findViewById<View>(R.id.toolbar)
+        val toolbar = findViewById<com.google.android.material.appbar.MaterialToolbar>(R.id.toolbar)
         toolbar.setOnClickListener {
             toolbarTapCount++
             if (toolbarTapCount >= 5) {
@@ -82,7 +82,8 @@ class InspectionActivity : BaseActivity() {
                 loadLastRecordValuesForAllNumbers()
             }
         }
-        ContextCompat.getColor(this, R.color.blue_primary).also { window.statusBarColor = it }
+        window.statusBarColor = ContextCompat.getColor(this, R.color.surface)
+        toolbar.setNavigationOnClickListener { finish() }
         runningEquipments = intent.getStringArrayListExtra("runningEquipments") ?: arrayListOf()
         val standbyEquipments = intent.getStringArrayListExtra("standbyEquipments") ?: arrayListOf()
         val maintenanceEquipments =

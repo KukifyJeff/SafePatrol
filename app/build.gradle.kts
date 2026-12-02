@@ -62,6 +62,11 @@ android {
             applicationId = "com.kukifyjeff.safepatrol.lgo"
             versionNameSuffix = "-LGO"
         }
+        create("DEV") {
+            dimension = "major"
+            applicationId = "com.kukifyjeff.safepatrol.dev"
+            versionNameSuffix = "-DEV"
+        }
     }
     buildFeatures {
         viewBinding = true

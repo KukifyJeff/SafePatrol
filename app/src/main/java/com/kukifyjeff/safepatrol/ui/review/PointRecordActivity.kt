@@ -185,6 +185,8 @@ class PointRecordActivity : BaseActivity() {
                 text = "无记录"
                 gravity = Gravity.CENTER
                 setPadding(20)
+                setTextColor(getColor(R.color.text_secondary))
+                textSize = 16f
             }
             tblContainer.addView(tvEmpty)
             return
@@ -195,6 +197,8 @@ class PointRecordActivity : BaseActivity() {
                 text = "无设备"
                 gravity = Gravity.CENTER
                 setPadding(20)
+                setTextColor(getColor(R.color.text_secondary))
+                textSize = 16f
             }
             tblContainer.addView(tvEmpty)
             return
@@ -215,7 +219,8 @@ class PointRecordActivity : BaseActivity() {
             val label = TextView(this).apply {
                 text = "设备: ${equipment.equipmentName ?: equipment.equipmentId}"
                 textSize = 18f
-                setPadding(10, 20, 10, 10)
+                setTextColor(getColor(R.color.text_primary))
+                setPadding(10, 20, 10, 12)
             }
             tblContainer.addView(label)
 
@@ -253,8 +258,9 @@ class PointRecordActivity : BaseActivity() {
             val titleHeader = TextView(this).apply {
                 text = "检查项"
                 gravity = Gravity.CENTER
-                setPadding(10)
-                setBackgroundColor("#DDDDDD".toColorInt())
+                setPadding(12)
+                setTextColor(getColor(R.color.on_primary_container))
+                setBackgroundColor(getColor(R.color.primary_container))
             }
             headerRow.addView(titleHeader, headerParams)
 
@@ -264,8 +270,9 @@ class PointRecordActivity : BaseActivity() {
                 val slotHeader = TextView(this).apply {
                     text = "${df.format(Date(ts))}\n第${i + 1}次"
                     gravity = Gravity.CENTER
-                    setPadding(10)
-                    setBackgroundColor("#DDDDDD".toColorInt())
+                    setPadding(12)
+                    setTextColor(getColor(R.color.on_primary_container))
+                    setBackgroundColor(getColor(R.color.primary_container))
                 }
                 headerRow.addView(slotHeader, headerParams)
             }
@@ -282,7 +289,8 @@ class PointRecordActivity : BaseActivity() {
                         else -> "未知检查项"
                     }
                     gravity = Gravity.CENTER_VERTICAL or Gravity.START
-                    setPadding(10)
+                    setPadding(12)
+                    setTextColor(getColor(R.color.text_primary))
                 }
                 row.addView(itemName, headerParams)
 
@@ -304,6 +312,7 @@ class PointRecordActivity : BaseActivity() {
                     val cell = TextView(this).apply {
                         gravity = Gravity.CENTER
                         setPadding(10)
+                        setTextColor(getColor(R.color.text_primary))
                         setBackgroundResource(android.R.drawable.editbox_background_normal)
                         isClickable = true
                         isFocusable = true

@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.cardview.widget.CardView xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:card_view="http://schemas.android.com/apk/res-auto"
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_margin="4dp"
-    card_view:cardElevation="2dp"
-    card_view:cardCornerRadius="6dp"
-    card_view:cardBackgroundColor="@android:color/white">
+    app:cardElevation="0dp"
+    app:cardCornerRadius="16dp"
+    app:cardBackgroundColor="@color/surface_container_low"
+    app:strokeColor="@color/outline_variant"
+    app:strokeWidth="1dp">
 
     <HorizontalScrollView
         android:layout_width="match_parent"
@@ -18,7 +20,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:orientation="horizontal"
-            android:padding="4dp">
+            android:padding="8dp">
 
             <!-- 项目名称列 -->
             <TextView
@@ -29,8 +31,9 @@
                 android:text="油温(℃)"
                 android:gravity="center_vertical"
                 android:textSize="14sp"
-                android:padding="4dp"
-                android:background="@android:color/darker_gray"/>
+                android:padding="8dp"
+                android:textColor="@color/text_primary"
+                android:background="@color/primary_container"/>
 
             <!-- Slots container -->
             <LinearLayout
@@ -41,4 +44,4 @@
 
         </LinearLayout>
     </HorizontalScrollView>
-</androidx.cardview.widget.CardView>
+</com.google.android.material.card.MaterialCardView>

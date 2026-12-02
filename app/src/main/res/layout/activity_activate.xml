@@ -63,6 +63,7 @@
                 android:id="@+id/btnActivate"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"
+                android:textColor="@color/white"
                 android:layout_marginTop="20dp"
                 android:text="激活并继续" />
         </LinearLayout>

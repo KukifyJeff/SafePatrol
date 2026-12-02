@@ -35,6 +35,9 @@ class InspectionDetailsActivity : BaseActivity() {
     private lateinit var binding: ActivityInspectionDetailsBinding
     private val db by lazy { AppDatabase.get(this) }
     private val repository by lazy { PointStatusRepository(applicationContext, db) }
+    private val statusMonitor by lazy {
+        PointStatusRefreshMonitor(db, lifecycleScope, ::requestRefresh) { renderPoints() }
+    }
     private lateinit var routeId: String
     private lateinit var adapter: PointStatusAdapter
     private var points: List<PointStatusUi> = emptyList()
@@ -76,22 +79,18 @@ class InspectionDetailsActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        requestRefresh()
+        statusMonitor.start()
         clockJob = lifecycleScope.launch {
-            var lastMinute = System.currentTimeMillis() / 60_000
             while (true) {
                 delay(1_000)
-                val minute = System.currentTimeMillis() / 60_000
-                if (minute != lastMinute) {
-                    lastMinute = minute
-                    requestRefresh()
-                }
+                statusMonitor.tick(System.currentTimeMillis())
             }
         }
     }
 
     override fun onPause() {
         clockJob?.cancel()
+        statusMonitor.stop()
         refreshJob?.cancel()
         super.onPause()
     }
@@ -99,11 +98,6 @@ class InspectionDetailsActivity : BaseActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putInt("filter", filter.ordinal)
         super.onSaveInstanceState(outState)
-    }
-
-    override fun finish() {
-        super.finish()
-        overridePendingTransition(R.anim.page_enter_from_left, R.anim.page_exit_to_right)
     }
 
     private fun toggleFilter(selected: PointFilter) {
@@ -140,7 +134,7 @@ class InspectionDetailsActivity : BaseActivity() {
         refreshJob = lifecycleScope.launch {
             try {
                 val snapshot = repository.load(routeId)
-                if (snapshot.windowStart != ShiftUtils.currentShiftWindowMillis().startMs) {
+                if (!statusMonitor.accept(snapshot)) {
                     requestRefresh()
                     return@launch
                 }

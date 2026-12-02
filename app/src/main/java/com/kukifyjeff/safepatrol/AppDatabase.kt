@@ -4,6 +4,8 @@ import android.content.Context
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import com.kukifyjeff.safepatrol.data.db.dao.CheckItemDao
 import com.kukifyjeff.safepatrol.data.db.dao.EmployeeDao
 import com.kukifyjeff.safepatrol.data.db.dao.EquipmentDao
@@ -29,7 +31,7 @@ import com.kukifyjeff.safepatrol.data.db.entities.ShiftEntity
         EquipmentEntity::class, EquipmentStatusEntity::class, ShiftEntity::class, InspectionSessionEntity::class,
         InspectionRecordEntity::class, InspectionRecordItemEntity::class, EmployeeEntity::class,
     ],
-    version = 1
+    version = 2
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun routeDao(): RouteDao
@@ -42,6 +44,12 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun employeeDao(): EmployeeDao
 
     companion object {
+        internal val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_inspection_records_pointId_timestamp ON inspection_records(pointId, timestamp)")
+            }
+        }
+
         @Volatile
         private var INSTANCE: AppDatabase? = null
         fun get(ctx: Context): AppDatabase =
@@ -49,7 +57,7 @@ abstract class AppDatabase : RoomDatabase() {
                 INSTANCE ?: Room.databaseBuilder(
                     ctx.applicationContext,
                     AppDatabase::class.java, "safe_patrol.db"
-                ).fallbackToDestructiveMigration().build().also { INSTANCE = it }
+                ).addMigrations(MIGRATION_1_2).fallbackToDestructiveMigration().build().also { INSTANCE = it }
             }
 
         fun getInstance(context: Context): AppDatabase {
@@ -58,7 +66,7 @@ abstract class AppDatabase : RoomDatabase() {
                     context.applicationContext,
                     AppDatabase::class.java,
                     "safe_patrol.db"
-                ).fallbackToDestructiveMigration()
+                ).addMigrations(MIGRATION_1_2).fallbackToDestructiveMigration()
                     .build()
                 INSTANCE = instance
                 instance

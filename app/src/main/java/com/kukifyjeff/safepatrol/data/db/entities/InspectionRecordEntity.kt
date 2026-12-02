@@ -15,7 +15,7 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index("sessionId"), Index("pointId")]
+    indices = [Index("sessionId"), Index("pointId"), Index(value = ["pointId", "timestamp"])]
 )
 data class InspectionRecordEntity(
     @PrimaryKey(autoGenerate = true) val recordId: Long = 0,

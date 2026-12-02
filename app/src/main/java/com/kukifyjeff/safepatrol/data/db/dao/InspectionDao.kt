@@ -8,6 +8,13 @@ import com.kukifyjeff.safepatrol.data.db.entities.InspectionRecordEntity
 import com.kukifyjeff.safepatrol.data.db.entities.InspectionRecordItemEntity
 import com.kukifyjeff.safepatrol.data.db.entities.InspectionSessionEntity
 
+data class PointSlotTimestamps(
+    val pointId: String,
+    val slotIndex: Int,
+    val latestTimestamp: Long?,
+    val nextTimestamp: Long?
+)
+
 @Dao
 interface InspectionDao {
     // Session
@@ -95,6 +102,19 @@ interface InspectionDao {
         startMs: Long,
         endMs: Long
     ): List<InspectionRecordEntity>
+
+    @Query("""
+        SELECT r.pointId, r.slotIndex,
+            MAX(CASE WHEN r.timestamp <= :nowMs THEN r.timestamp END) AS latestTimestamp,
+            MIN(CASE WHEN r.timestamp > :nowMs THEN r.timestamp END) AS nextTimestamp
+        FROM points AS p
+        INNER JOIN inspection_records AS r ON r.pointId = p.pointId
+        WHERE p.routeId = :routeId AND r.timestamp >= :startMs AND r.timestamp < :endMs
+        GROUP BY r.pointId, r.slotIndex
+    """)
+    suspend fun getPointSlotTimestamps(
+        routeId: String, startMs: Long, endMs: Long, nowMs: Long
+    ): List<PointSlotTimestamps>
 
     // 3) 为导出批量取 item（避免 N 次查询）
     @Query(

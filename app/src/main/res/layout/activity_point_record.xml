@@ -86,6 +86,7 @@
         android:layout_marginTop="8dp"
         android:layout_marginEnd="20dp"
         android:layout_marginBottom="16dp"
+        android:textColor="@color/white"
         android:text="完成"
         android:textSize="15sp" />
 </LinearLayout>

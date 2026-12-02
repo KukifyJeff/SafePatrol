@@ -3,6 +3,7 @@ package com.kukifyjeff.safepatrol.ui.inspection
 import android.app.AlertDialog
 import android.content.Intent
 import android.content.res.ColorStateList
+import android.graphics.Color
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
@@ -10,6 +11,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.google.android.material.button.MaterialButton
 import com.kukifyjeff.safepatrol.AppDatabase
 import com.kukifyjeff.safepatrol.BaseActivity
 import com.kukifyjeff.safepatrol.R
@@ -82,15 +84,19 @@ class EquipmentStatusActivity : BaseActivity() {
                 ContextCompat.getColor(this@EquipmentStatusActivity, R.color.tertiary)
             )
             val colorBlue = ColorStateList.valueOf(blueColor)
+            val transparent = ColorStateList.valueOf(Color.TRANSPARENT)
 
             equipments.filter { it.statusRequired }.forEach { eq ->
                 val itemView =
                     layoutInflater.inflate(R.layout.item_equipment_status, llEquipmentList, false)
 
                 val tvName = itemView.findViewById<TextView>(R.id.tvEquipmentName)
-                val btnRun = itemView.findViewById<Button>(R.id.btnRunning)
-                val btnMaint = itemView.findViewById<Button>(R.id.btnMaintenance)
-                val btnStandby = itemView.findViewById<Button>(R.id.btnStandby)
+                val tvStatusHint = itemView.findViewById<TextView>(R.id.tvStatusHint)
+                val btnRun = itemView.findViewById<MaterialButton>(R.id.btnRunning)
+                val btnMaint = itemView.findViewById<MaterialButton>(R.id.btnMaintenance)
+                val btnStandby = itemView.findViewById<MaterialButton>(R.id.btnStandby)
+                val buttons = listOf(btnRun, btnMaint, btnStandby)
+                val defaultTextColors = buttons.map { it.textColors }
 
                 tvName.text = eq.equipmentName
 
@@ -104,10 +110,11 @@ class EquipmentStatusActivity : BaseActivity() {
                 val index = parent.indexOfChild(tvName)
                 parent.addView(tvEquipId, index + 1)
 
-                // Set all buttons tint to blue initially
-                btnRun.setBackgroundTintList(colorBlue)
-                btnMaint.setBackgroundTintList(colorBlue)
-                btnStandby.setBackgroundTintList(colorBlue)
+                // Keep unselected options outlined, matching the industrial boolean controls.
+                buttons.forEach { button ->
+                    button.backgroundTintList = transparent
+                    button.strokeColor = colorBlue
+                }
 
                 // Buttons enabled
                 btnRun.isEnabled = true
@@ -119,31 +126,39 @@ class EquipmentStatusActivity : BaseActivity() {
                     btnConfirm.isEnabled =
                         selectedStatuses.size == equipments.count { it.statusRequired }
 
-                    val defaultText = ContextCompat.getColor(this@EquipmentStatusActivity, R.color.equipment_unselected_text)
-                    btnRun.setTextColor(defaultText)
-                    btnMaint.setTextColor(defaultText)
-                    btnStandby.setTextColor(defaultText)
+                    buttons.zip(defaultTextColors).forEach { (button, textColors) ->
+                        button.setTextColor(textColors)
+                    }
+                    btnRun.backgroundTintList = transparent
+                    btnMaint.backgroundTintList = transparent
+                    btnStandby.backgroundTintList = transparent
+                    btnRun.strokeColor = colorBlue
+                    btnMaint.strokeColor = colorBlue
+                    btnStandby.strokeColor = colorBlue
                     // Update button tint colors dynamically
                     when (status) {
                         "运行" -> {
-                            btnRun.setBackgroundTintList(colorRun)
-                            btnRun.setTextColor(ContextCompat.getColor(this@EquipmentStatusActivity, R.color.on_primary))
-                            btnMaint.setBackgroundTintList(colorBlue)
-                            btnStandby.setBackgroundTintList(colorBlue)
+                            btnRun.backgroundTintList = colorRun
+                            btnRun.strokeColor = colorRun
+                            btnRun.setTextColor(Color.WHITE)
+                            tvStatusHint.text = "当前：运行"
+                            tvStatusHint.setTextColor(ContextCompat.getColor(this@EquipmentStatusActivity, R.color.primary))
                         }
 
                         "检修" -> {
-                            btnRun.setBackgroundTintList(colorBlue)
-                            btnMaint.setBackgroundTintList(colorMaint)
-                            btnMaint.setTextColor(ContextCompat.getColor(this@EquipmentStatusActivity, R.color.on_error))
-                            btnStandby.setBackgroundTintList(colorBlue)
+                            btnMaint.backgroundTintList = colorMaint
+                            btnMaint.strokeColor = colorMaint
+                            btnMaint.setTextColor(Color.WHITE)
+                            tvStatusHint.text = "当前：检修"
+                            tvStatusHint.setTextColor(ContextCompat.getColor(this@EquipmentStatusActivity, R.color.error))
                         }
 
                         "备用" -> {
-                            btnRun.setBackgroundTintList(colorBlue)
-                            btnMaint.setBackgroundTintList(colorBlue)
-                            btnStandby.setBackgroundTintList(colorStandby)
-                            btnStandby.setTextColor(ContextCompat.getColor(this@EquipmentStatusActivity, R.color.on_tertiary))
+                            btnStandby.backgroundTintList = colorStandby
+                            btnStandby.strokeColor = colorStandby
+                            btnStandby.setTextColor(Color.WHITE)
+                            tvStatusHint.text = "当前：备用"
+                            tvStatusHint.setTextColor(ContextCompat.getColor(this@EquipmentStatusActivity, R.color.tertiary))
                         }
                     }
                 }

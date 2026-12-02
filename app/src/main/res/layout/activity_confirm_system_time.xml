@@ -74,6 +74,7 @@
                     android:layout_height="56dp"
                     android:layout_marginTop="28dp"
                     android:text="时间无误，开始点检"
+                    android:textColor="@color/white"
                     android:textSize="15sp" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>

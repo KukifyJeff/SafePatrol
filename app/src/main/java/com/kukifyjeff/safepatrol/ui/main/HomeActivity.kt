@@ -37,6 +37,9 @@ class HomeActivity : BaseActivity() {
     private var sessionId: Long = 0L
     private val db by lazy { AppDatabase.get(this) }
     private val pointStatusRepository by lazy { PointStatusRepository(applicationContext, db) }
+    private val statusMonitor by lazy {
+        PointStatusRefreshMonitor(db, lifecycleScope, ::requestRefresh, ::renderPoints)
+    }
 
 
     private lateinit var routeId: String
@@ -81,7 +84,6 @@ class HomeActivity : BaseActivity() {
 
         binding.cardRoundOverview.setOnClickListener {
             startActivity(Intent(this, InspectionDetailsActivity::class.java).putExtra("routeId", routeId))
-            overridePendingTransition(R.anim.page_enter_from_right, R.anim.page_exit_to_left)
         }
         binding.cardRoundOverview.addOnLayoutChangeListener { view, _, _, _, _, _, _, _, _ ->
             if (binding.roundCardContent.minimumHeight != view.width) {
@@ -304,15 +306,12 @@ class HomeActivity : BaseActivity() {
 
     override fun onResume() {
         super.onResume()
-        requestRefresh()
+        statusMonitor.start()
         clockJob = lifecycleScope.launch {
-            var lastMinute = Long.MIN_VALUE
             while (true) {
                 val now = System.currentTimeMillis()
                 updateTime(now)
-                val minute = now / 60_000
-                if (lastMinute != Long.MIN_VALUE && minute != lastMinute) requestRefresh()
-                lastMinute = minute
+                statusMonitor.tick(now)
                 delay(1_000)
             }
         }
@@ -320,6 +319,7 @@ class HomeActivity : BaseActivity() {
 
     override fun onPause() {
         clockJob?.cancel()
+        statusMonitor.stop()
         refreshJob?.cancel()
         super.onPause()
     }
@@ -416,7 +416,7 @@ class HomeActivity : BaseActivity() {
 
     private suspend fun refreshPointStatuses() {
         val snapshot = pointStatusRepository.load(routeId)
-        if (ShiftUtils.currentShiftWindowMillis().startMs != snapshot.windowStart) {
+        if (!statusMonitor.accept(snapshot)) {
             requestRefresh()
             return
         }

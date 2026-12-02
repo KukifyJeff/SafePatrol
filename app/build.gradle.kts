@@ -21,7 +21,6 @@ android {
     flavorDimensions += "major"
 
     productFlavors {
-
         create("QH1") {
             dimension = "major"
             applicationId = "com.kukifyjeff.safepatrol.qh1"

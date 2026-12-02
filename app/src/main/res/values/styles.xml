@@ -1,0 +1,6 @@
+<resources>
+    <style name="Widget.SafePatrol.Button" parent="Widget.Material3.Button">
+        <item name="android:textColor">@color/primary_button_foreground</item>
+        <item name="iconTint">@color/primary_button_foreground</item>
+    </style>
+</resources>

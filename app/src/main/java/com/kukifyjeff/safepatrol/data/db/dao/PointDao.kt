@@ -6,10 +6,21 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.kukifyjeff.safepatrol.data.db.entities.PointEntity
 
+data class PointFrequency(val pointId: String, val freqHours: Int)
+
 @Dao
 interface PointDao {
     @Query("SELECT * FROM points WHERE routeId = :routeId")
     suspend fun getByRoute(routeId: String): List<PointEntity>
+
+    @Query("""
+        SELECT DISTINCT p.pointId, c.freqHours
+        FROM points AS p
+        INNER JOIN equipments AS e ON e.pointId = p.pointId
+        INNER JOIN check_items AS c ON c.equipmentId = e.equipmentId
+        WHERE p.routeId = :routeId
+    """)
+    suspend fun getFrequenciesByRoute(routeId: String): List<PointFrequency>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(list: List<PointEntity>)

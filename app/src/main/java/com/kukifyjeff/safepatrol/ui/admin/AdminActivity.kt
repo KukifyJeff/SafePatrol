@@ -2,85 +2,47 @@ package com.kukifyjeff.safepatrol.ui.admin
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import com.google.android.material.appbar.MaterialToolbar
 import com.kukifyjeff.safepatrol.R
-import com.kukifyjeff.safepatrol.ui.admin.DBUpdateActivity
-
-import android.app.AlertDialog
-import android.content.SharedPreferences
-import android.graphics.Color
-import android.widget.EditText
-import androidx.core.content.edit
-import android.content.ComponentName
-import android.content.pm.PackageManager
-import androidx.activity.enableEdgeToEdge
+import com.kukifyjeff.safepatrol.ui.route.RouteSelectActivity
 
 class AdminActivity : AppCompatActivity() {
-
-    private lateinit var itemDbUpdate: android.view.View
-    private lateinit var itemIconTheme: android.view.View
-    private lateinit var itemAppName: android.view.View
-    private lateinit var prefs: SharedPreferences
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_admin)
 
-        prefs = getSharedPreferences("admin_settings", MODE_PRIVATE)
-
-        bindViews()
-        setupItems()
-        setupActions()
-    }
-
-    private fun bindViews() {
-        itemDbUpdate = findViewById(R.id.itemDbUpdate)
-        itemIconTheme = findViewById(R.id.itemDebugExport)   // reuse for now
-        itemAppName = findViewById(R.id.itemAbout)           // reuse for now
-    }
-
-    private fun setupItems() {
-        // 数据库更新
-        setItem(
-            itemDbUpdate,
-            "数据库更新",
-            "导入、校验并替换数据库"
-        )
-
-        // 图标换色（占位）
-        setItem(
-            itemIconTheme,
-            "图标主题",
-            "切换应用图标颜色（开发中）"
-        )
-
-        // App名称修改（占位）
-        setItem(
-            itemAppName,
-            "应用名称",
-            "修改应用显示名称（开发中）"
-        )
-    }
-
-    private fun setupActions() {
-        // 跳转数据库更新
-        itemDbUpdate.setOnClickListener {
-            startActivity(Intent(this, DBUpdateActivity::class.java))
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.adminRoot)) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = bars.bottom)
+            insets
+        }
+        findViewById<MaterialToolbar>(R.id.adminToolbar).setNavigationOnClickListener {
+            startActivity(Intent(this, RouteSelectActivity::class.java))
+            finish()
         }
 
-        // 图标换色
-        itemIconTheme.setOnClickListener {
-        }
+        val employees = findViewById<View>(R.id.itemEmployees)
+        val database = findViewById<View>(R.id.itemDbUpdate)
+        setItem(employees, "人员", "人员管理", "查询、新增、修改和删除普通人员")
+        setItem(database, "数据", "数据库更新", "导入、校验并替换数据库")
+        employees.setOnClickListener { startActivity(Intent(this, EmployeeManagementActivity::class.java)) }
+        database.setOnClickListener { startActivity(Intent(this, DBUpdateActivity::class.java)) }
 
-        // App名称修改
-        itemAppName.setOnClickListener {
-
-        }
+        @Suppress("DEPRECATION")
+        val version = packageManager.getPackageInfo(packageName, 0).versionName
+        findViewById<TextView>(R.id.tvVersion).text = "SafePatrol  ·  $version"
     }
 
-    private fun setItem(view: android.view.View, title: String, subtitle: String) {
+    private fun setItem(view: View, icon: String, title: String, subtitle: String) {
+        view.findViewById<TextView>(R.id.tvItemIcon).text = icon
         view.findViewById<TextView>(R.id.tvTitle).text = title
         view.findViewById<TextView>(R.id.tvSubtitle).text = subtitle
+        view.isFocusable = true
     }
 }

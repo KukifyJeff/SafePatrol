@@ -16,8 +16,21 @@ data class PointStatusUi(
 
 enum class PointFilter { ALL, SHIFT_PENDING, ROUND_PENDING }
 
+fun slotIndexText(index: Int): String =
+    listOf("一", "二", "三", "四").getOrElse(index - 1) { index.toString() }
+
+fun PointStatusUi.slotNamesForDisplay(currentSlot: Int, futureName: (Int) -> String): List<String> =
+    slots.mapIndexed { index, slot ->
+        if (index < currentSlot) slot.name else futureName(index + 1)
+    }
+
 fun configuredRoundFrequencies(frequencies: Iterable<Int>): List<Int> =
     frequencies.filter { it == 2 || it == 4 || it == 8 }.distinct().sorted()
+
+fun effectiveFrequency(frequency: Int): Int = when (frequency) {
+    2, 4, 8 -> frequency
+    else -> 8
+}
 
 data class RoundProgress(val completed: Int, val total: Int) {
     val percentage: Int get() = if (total == 0) 0 else completed * 100 / total

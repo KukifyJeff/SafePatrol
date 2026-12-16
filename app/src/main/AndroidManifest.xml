@@ -25,6 +25,8 @@
             android:name=".ui.route.RouteSelectActivity"
             android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.admin.AdminActivity" />
+        <activity android:name=".ui.admin.EmployeeManagementActivity" android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
         <activity android:name=".ui.admin.DBUpdateActivity" />
         <activity android:name=".ui.main.HomeActivity" />
         <activity android:name=".ui.main.InspectionDetailsActivity" android:exported="false" />

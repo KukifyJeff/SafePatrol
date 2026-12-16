@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.kukifyjeff.safepatrol.R
+import com.kukifyjeff.safepatrol.utils.SlotUtils
 
 class PointStatusAdapter(
     private var data: List<PointStatusUi>,
@@ -47,8 +48,12 @@ class PointStatusAdapter(
 
         // 清空容器，重新添加槽位行
         holder.slotContainer.removeAllViews()
-        item.slots.forEach { slot ->
-            holder.slotContainer.addView(makeSlotRow(holder.slotContainer, slot))
+        val currentSlot = SlotUtils.getSlotIndex(item.freqHours, System.currentTimeMillis())
+        val slotNames = item.slotNamesForDisplay(currentSlot) { index ->
+            holder.itemView.context.getString(R.string.point_slot_status_pending, slotIndexText(index))
+        }
+        slotNames.forEach { name ->
+            holder.slotContainer.addView(makeSlotRow(holder.slotContainer, name))
         }
 
         // Bind click listener only to btnViewRecords
@@ -61,7 +66,7 @@ class PointStatusAdapter(
         notifyDataSetChanged()
     }
 
-    private fun makeSlotRow(parent: ViewGroup, slot: SlotStatus): View {
+    private fun makeSlotRow(parent: ViewGroup, name: String): View {
         val ctx = parent.context
         val row = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -71,7 +76,7 @@ class PointStatusAdapter(
         }
 
         val tvName = TextView(ctx).apply {
-            text = slot.name
+            text = name
             textSize = 14f
         }
 

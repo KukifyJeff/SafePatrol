@@ -64,7 +64,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="center"
                     android:lineSpacingExtra="4dp"
-                    android:text="请对照其他设备确认当前系统时间是否正确。时间错误可能影响点检记录，请勿在点检过程中修改系统时间。"
+                    android:text="请对照其他设备确认当前系统时间是否正确。超过 180 天的巡检记录及其明细会自动删除，未导出的记录也不例外。时间错误可能导致误删，请勿在点检过程中修改系统时间。"
                     android:textColor="@color/text_secondary"
                     android:textSize="14sp" />
 

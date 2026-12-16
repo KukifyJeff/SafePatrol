@@ -46,7 +46,7 @@ object CsvBootstrapper {
             db.shiftDao().upsertAll(shifts)
             db.equipmentDao().upsertAll(equipments)
             db.checkItemDao().upsertAll(checkItems)
-            db.employeeDao().upsertAll(employees)
+            db.employeeDao().seedIfEmpty(employees)
             equipmentStatuses.forEach { db.equipmentStatusDao().upsertStatus(it) }
         }
     }

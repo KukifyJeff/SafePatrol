@@ -150,7 +150,9 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
-                        android:max="100" />
+                        android:max="100"
+                        app:indicatorTrackGapSize="0dp"
+                        app:trackStopIndicatorSize="0dp" />
 
                     <TextView
                         android:layout_width="match_parent"

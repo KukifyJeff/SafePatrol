@@ -36,7 +36,7 @@ class InspectionDetailsActivity : BaseActivity() {
     private val db by lazy { AppDatabase.get(this) }
     private val repository by lazy { PointStatusRepository(applicationContext, db) }
     private val statusMonitor by lazy {
-        PointStatusRefreshMonitor(db, lifecycleScope, ::requestRefresh) { renderPoints() }
+        PointStatusRefreshMonitor(this, db, lifecycleScope, ::requestRefresh) { renderPoints() }
     }
     private lateinit var routeId: String
     private lateinit var adapter: PointStatusAdapter

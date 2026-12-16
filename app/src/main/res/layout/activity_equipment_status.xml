@@ -25,7 +25,7 @@
         android:padding="18dp"
         android:text="点位名"
         android:textColor="@color/text_primary"
-        android:textSize="18sp"
+        android:textSize="16sp"
         android:textStyle="bold" />
 
     <ScrollView

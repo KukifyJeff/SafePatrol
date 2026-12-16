@@ -13,14 +13,21 @@ import java.time.ZonedDateTime
 import java.util.Date
 import java.util.Locale
 
+interface StatusSnapshot {
+    val windowStart: Long
+    val asOf: Long
+    val timeZoneId: String
+    val nextRecordTimestamp: Long?
+}
+
 data class PointStatusSnapshot(
-    val windowStart: Long,
+    override val windowStart: Long,
     val points: List<PointStatusUi>,
     val frequencies: List<Int>,
-    val asOf: Long,
-    val timeZoneId: String,
-    val nextRecordTimestamp: Long?
-)
+    override val asOf: Long,
+    override val timeZoneId: String,
+    override val nextRecordTimestamp: Long?
+) : StatusSnapshot
 
 class PointStatusRepository(private val context: Context, private val db: AppDatabase) {
     suspend fun load(routeId: String, now: ZonedDateTime = ZonedDateTime.now()): PointStatusSnapshot =
@@ -39,7 +46,7 @@ class PointStatusRepository(private val context: Context, private val db: AppDat
             val configuredFrequencies = pointFrequencies.map { it.freqHours }.toSet()
             val formatter = SimpleDateFormat("HH:mm", Locale.getDefault())
             val points = routePoints.map { point ->
-                val frequency = frequenciesByPoint[point.pointId]?.minOf { it.freqHours } ?: 8
+                val frequency = effectiveFrequency(frequenciesByPoint[point.pointId]?.minOf { it.freqHours } ?: 8)
                 val slotCount = when (frequency) {
                     2 -> 4
                     4 -> 2
@@ -48,7 +55,7 @@ class PointStatusRepository(private val context: Context, private val db: AppDat
                 val timestamps = recordsByPoint[point.pointId].orEmpty().associate { it.slotIndex to it.latestTimestamp }
                 val slots = (1..slotCount).map { index ->
                     val timestamp = timestamps[index]
-                    val indexText = listOf("一", "二", "三", "四").getOrElse(index - 1) { index.toString() }
+                    val indexText = slotIndexText(index)
                     val title = if (timestamp != null) {
                         val time = formatter.format(Date(timestamp))
                         context.getString(R.string.point_slot_status_done, indexText, time)
@@ -62,7 +69,8 @@ class PointStatusRepository(private val context: Context, private val db: AppDat
             val unsupported = configuredFrequencies - setOf(2, 4, 8)
             if (unsupported.isNotEmpty()) Log.w("PointStatusRepository", "不支持的巡检频次：$unsupported")
             PointStatusSnapshot(
-                window.startMs, points, configuredRoundFrequencies(configuredFrequencies),
+                window.startMs, points,
+                configuredRoundFrequencies(configuredFrequencies.map(::effectiveFrequency)),
                 nowMs, now.zone.id, records.mapNotNull { it.nextTimestamp }.minOrNull()
             )
         }

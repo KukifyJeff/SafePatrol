@@ -10,8 +10,17 @@ import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.appbar.MaterialToolbar
 import com.kukifyjeff.safepatrol.R
 import com.kukifyjeff.safepatrol.AppDatabase
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.system.exitProcess
 import java.io.File
 import java.io.FileOutputStream
@@ -36,6 +45,13 @@ class DBUpdateActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_db_update)
 
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.dbUpdateRoot)) { view, insets ->
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            view.updatePadding(left = bars.left, top = bars.top, right = bars.right, bottom = bars.bottom)
+            insets
+        }
+        findViewById<MaterialToolbar>(R.id.dbUpdateToolbar).setNavigationOnClickListener { finish() }
+
         tvFilePath = findViewById(R.id.tvFilePath)
         svStatus = findViewById(R.id.svStatus)
         tvStatus = findViewById(R.id.tvStatus)
@@ -54,8 +70,19 @@ class DBUpdateActivity : AppCompatActivity() {
                 toast("请先选择数据库文件")
                 return@setOnClickListener
             }
-            val ok = validateDatabase(file)
-            appendStatus(if (ok) "✅ 校验通过" else "❌ 校验失败")
+            btnValidate.isEnabled = false
+            lifecycleScope.launch {
+                try {
+                    val ok = withContext(Dispatchers.IO) { validateDatabase(file) }
+                    appendStatus(if (ok) "✅ 校验通过" else "❌ 校验失败")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    appendStatus("❌ 校验失败：${e.message}")
+                } finally {
+                    btnValidate.isEnabled = true
+                }
+            }
         }
 
         btnImport.setOnClickListener {
@@ -65,31 +92,38 @@ class DBUpdateActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
 
-            // 1️⃣ 校验
-            if (!validateDatabase(file)) {
-                appendStatus("❌ 导入失败：数据库校验未通过")
-                return@setOnClickListener
-            }
-
-            try {
-                appendStatus("🔄 正在关闭数据库连接...")
-                AppDatabase.destroyInstance()
-
-                appendStatus("💾 创建备份...")
-                createBackup()
-
-                appendStatus("📦 替换数据库文件...")
-                replaceDatabaseSafe(file)
-
-                appendStatus("♻️ 正在重启应用以应用新数据库...")
-
-                toast("导入成功，正在重启应用")
-
-                restartApp()
-
-            } catch (e: Exception) {
-                appendStatus("❌ 替换失败: ${e.message}")
-                rollbackDatabase()
+            btnImport.isEnabled = false
+            btnValidate.isEnabled = false
+            btnSelectDb.isEnabled = false
+            lifecycleScope.launch {
+                try {
+                    val valid = withContext(Dispatchers.IO) { validateDatabase(file) }
+                    if (!valid) {
+                        appendStatus("❌ 导入失败：数据库校验未通过")
+                        return@launch
+                    }
+                    withContext(Dispatchers.IO) {
+                        appendStatus("🔄 正在关闭数据库连接...")
+                        AppDatabase.destroyInstance()
+                        appendStatus("💾 创建备份...")
+                        createBackup()
+                        appendStatus("📦 替换数据库文件...")
+                        replaceDatabaseSafe(file)
+                    }
+                    appendStatus("♻️ 正在重启应用以应用新数据库...")
+                    toast("导入成功，正在重启应用")
+                    restartApp()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    appendStatus("❌ 替换失败: ${e.message}")
+                    val restored = withContext(Dispatchers.IO) { rollbackDatabase() }
+                    if (restored) toast("已回滚数据库")
+                } finally {
+                    btnImport.isEnabled = true
+                    btnValidate.isEnabled = true
+                    btnSelectDb.isEnabled = true
+                }
             }
         }
     }
@@ -108,19 +142,28 @@ class DBUpdateActivity : AppCompatActivity() {
         if (requestCode == PICK_DB_FILE && resultCode == Activity.RESULT_OK) {
             val uri = data?.data ?: return
             selectedUri = uri
-
-            val name = getFileName(uri)
-            tvFilePath.text = name ?: "已选择文件"
-
-            val tempFile = File(cacheDir, "import.db")
-            contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(tempFile).use { output ->
-                    input.copyTo(output)
+            lifecycleScope.launch {
+                try {
+                    val (name, tempFile) = withContext(Dispatchers.IO) {
+                        val fileName = getFileName(uri)
+                        val target = File(cacheDir, "import.db")
+                        val input = contentResolver.openInputStream(uri)
+                            ?: throw IllegalStateException("无法读取所选文件")
+                        input.use { source ->
+                            FileOutputStream(target).use { output -> source.copyTo(output) }
+                        }
+                        fileName to target
+                    }
+                    tvFilePath.text = name ?: "已选择文件"
+                    tempDbFile = tempFile
+                    appendStatus("📦 文件已加载")
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    tempDbFile = null
+                    appendStatus("❌ 文件加载失败：${e.message}")
                 }
             }
-
-            tempDbFile = tempFile
-            appendStatus("📦 文件已加载")
         }
     }
 
@@ -198,18 +241,18 @@ class DBUpdateActivity : AppCompatActivity() {
         appendStatus("💾 已备份数据库: ${backup.name}")
     }
 
-    private fun rollbackDatabase() {
+    private fun rollbackDatabase(): Boolean {
         val backup = lastBackupFile
         if (backup == null || !backup.exists()) {
             appendStatus("❌ 无可用备份，无法回滚")
-            return
+            return false
         }
 
         val dbFile = getDatabasePath(DB_NAME)
         backup.copyTo(dbFile, overwrite = true)
 
         appendStatus("🔄 已回滚到备份: ${backup.name}")
-        toast("已回滚数据库")
+        return true
     }
 
     // =========================
@@ -245,134 +288,102 @@ class DBUpdateActivity : AppCompatActivity() {
 
     private fun validateDatabase(file: File): Boolean {
         return try {
-            val db = android.database.sqlite.SQLiteDatabase.openDatabase(
+            if (!file.isFile) {
+                appendStatus("❌ 所选文件不存在或不是普通文件")
+                return false
+            }
+            val importedDb = android.database.sqlite.SQLiteDatabase.openDatabase(
                 file.path,
                 null,
                 android.database.sqlite.SQLiteDatabase.OPEN_READONLY
             )
-
-            appendStatus("📊 === SCHEMA DIFF START ===")
-
-            // import database schema (uploaded file)
-            val importSchema = getSchema(db)
-
-            // current app database schema
-            val appDbFile = getDatabasePath(DB_NAME)
-            val appDb = android.database.sqlite.SQLiteDatabase.openDatabase(
-                appDbFile.path,
-                null,
-                android.database.sqlite.SQLiteDatabase.OPEN_READONLY
-            )
-
-            val appSchema = getSchema(appDb)
-            appDb.close()
-
-            val allTables = (importSchema.keys + appSchema.keys).toSet()
-
-            for (table in allTables) {
-
-                val importCols = importSchema[table]
-                val appCols = appSchema[table]
-
-                if (importCols == null) {
-                    appendStatus("❌ 多余表(上传存在App不存在): $table")
-                    continue
+            importedDb.use { db ->
+                appendStatus("📊 === SCHEMA DIFF START ===")
+                val importSchema = getSchema(db)
+                val appDbFile = getDatabasePath(DB_NAME)
+                if (!appDbFile.isFile) {
+                    appendStatus("❌ 当前应用数据库不可用，无法比较结构")
+                    return false
                 }
-
-                if (appCols == null) {
-                    appendStatus("⚠️ 新增表(App不存在): $table")
-                    continue
-                }
-
-                val missing = appCols - importCols.toSet()
-                val extra = importCols - appCols.toSet()
-
-                if (missing.isEmpty() && extra.isEmpty()) {
-                    appendStatus("✅ $table 表 表头未变化")
-                } else {
-                    appendStatus("⚠️ $table 表 表头有变化")
-
-                    if (missing.isNotEmpty()) {
-                        appendStatus("   - 上传数据库缺失字段: ${missing.joinToString()}")
-                    }
-
-                    if (extra.isNotEmpty()) {
-                        appendStatus("   - 上传数据库新增字段: ${extra.joinToString()}")
-                    }
-                }
-            }
-
-            appendStatus("📊 === SCHEMA DIFF END ===")
-
-            val tables = db.rawQuery(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'android_%' AND name NOT LIKE 'sqlite_%'",
-                null
-            ).use { cursor ->
-                val list = mutableListOf<String>()
-                while (cursor.moveToNext()) {
-                    list.add(cursor.getString(0))
-                }
-                list
-            }
-
-            for (table in tables) {
-                val cursor = db.rawQuery(
-                    "SELECT name FROM sqlite_master WHERE type='table' AND name=?",
-                    arrayOf(table)
+                val appDb = android.database.sqlite.SQLiteDatabase.openDatabase(
+                    appDbFile.path,
+                    null,
+                    android.database.sqlite.SQLiteDatabase.OPEN_READONLY
                 )
-                if (cursor.count == 0) {
-                    cursor.close()
-                    db.close()
+                val (appSchema, appVersion) = appDb.use { currentDb ->
+                    getSchema(currentDb) to currentDb.version
+                }
+                var compatible = true
+                for (table in (importSchema.keys + appSchema.keys).toSortedSet()) {
+                    val importedColumns = importSchema[table]
+                    val expectedColumns = appSchema[table]
+                    if (importedColumns == null || expectedColumns == null) {
+                        appendStatus("❌ 数据表不匹配：$table")
+                        compatible = false
+                        continue
+                    }
+                    val missing = expectedColumns - importedColumns.toSet()
+                    val extra = importedColumns - expectedColumns.toSet()
+                    if (missing.isNotEmpty() || extra.isNotEmpty()) {
+                        appendStatus("❌ $table 表字段不匹配")
+                        if (missing.isNotEmpty()) appendStatus("   - 缺少字段: ${missing.joinToString()}")
+                        if (extra.isNotEmpty()) appendStatus("   - 多余字段: ${extra.joinToString()}")
+                        compatible = false
+                    }
+                }
+                appendStatus("📊 === SCHEMA DIFF END ===")
+                if (!compatible) return false
+                if (db.version != appVersion) {
+                    appendStatus("❌ 数据库版本与当前应用不匹配")
                     return false
                 }
-                cursor.close()
-            }
-
-            val integrityCursor = db.rawQuery("PRAGMA integrity_check", null)
-            if (integrityCursor.moveToFirst()) {
-                val result = integrityCursor.getString(0)
-                if (result != "ok") {
-                    integrityCursor.close()
-                    db.close()
+                val integrityOk = db.rawQuery("PRAGMA integrity_check", null).use { cursor ->
+                    cursor.moveToFirst() && cursor.getString(0) == "ok"
+                }
+                if (!integrityOk) {
+                    appendStatus("❌ 数据库完整性检查失败")
                     return false
                 }
-            }
-            integrityCursor.close()
-
-            val checks = listOf(
-                "SELECT COUNT(*) FROM points p LEFT JOIN routes r ON p.routeId = r.routeId WHERE r.routeId IS NULL",
-                "SELECT COUNT(*) FROM equipments e LEFT JOIN points p ON e.pointId = p.pointId WHERE p.pointId IS NULL",
-                "SELECT COUNT(*) FROM check_items c LEFT JOIN equipments e ON c.equipmentId = e.equipmentId WHERE e.equipmentId IS NULL"
-            )
-
-            for (sql in checks) {
-                val cursor = db.rawQuery(sql, null)
-                if (cursor.moveToFirst()) {
-                    val count = cursor.getInt(0)
-                    if (count > 0) {
-                        cursor.close()
-                        db.close()
+                val foreignKeyViolation = db.rawQuery("PRAGMA foreign_key_check", null).use { it.moveToFirst() }
+                if (foreignKeyViolation) {
+                    appendStatus("❌ 数据库存在外键关联错误")
+                    return false
+                }
+                val invalidFrequencies = db.rawQuery(
+                    "SELECT COUNT(*) FROM check_items WHERE freqHours NOT IN (2, 4, 8)", null
+                ).use { cursor -> cursor.moveToFirst() && cursor.getInt(0) > 0 }
+                if (invalidFrequencies) {
+                    appendStatus("❌ 检查项频次只允许 2、4 或 8 小时")
+                    return false
+                }
+                val checks = listOf(
+                    "SELECT COUNT(*) FROM points p LEFT JOIN routes r ON p.routeId = r.routeId WHERE r.routeId IS NULL",
+                    "SELECT COUNT(*) FROM equipments e LEFT JOIN points p ON e.pointId = p.pointId WHERE p.pointId IS NULL",
+                    "SELECT COUNT(*) FROM check_items c LEFT JOIN equipments e ON c.equipmentId = e.equipmentId WHERE e.equipmentId IS NULL"
+                )
+                for (sql in checks) {
+                    val invalidReferences = db.rawQuery(sql, null).use {
+                        it.moveToFirst() && it.getInt(0) > 0
+                    }
+                    if (invalidReferences) {
+                        appendStatus("❌ 数据库包含无效的路线、点位或设备关联")
                         return false
                     }
                 }
-                cursor.close()
+                true
             }
-
-            db.close()
-            true
         } catch (e: Exception) {
             appendStatus("❌ validateDatabase exception: ${e.message}")
-            e.printStackTrace()
+            android.util.Log.e("DBUpdateActivity", "数据库校验失败", e)
             false
         }
     }
-private fun restartApp() {
-    val intent = packageManager.getLaunchIntentForPackage(packageName)
-    intent?.addFlags(
-        Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK
-    )
-    startActivity(intent)
-    finish()
-    exitProcess(0)
-}
+
+    private fun restartApp() {
+        val intent = packageManager.getLaunchIntentForPackage(packageName)
+        intent?.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK or Intent.FLAG_ACTIVITY_NEW_TASK)
+        startActivity(intent)
+        finish()
+        exitProcess(0)
+    }
 }

@@ -26,6 +26,15 @@ class PointStatusModelsTest {
     }
 
     @Test
+    fun unsupportedFrequenciesUseTheEightHourFallback() {
+        assertEquals(2, effectiveFrequency(2))
+        assertEquals(4, effectiveFrequency(4))
+        assertEquals(8, effectiveFrequency(8))
+        assertEquals(8, effectiveFrequency(1))
+        assertEquals(8, effectiveFrequency(12))
+    }
+
+    @Test
     fun shiftFilterIgnoresFutureRoundsButIncludesEarlierMissedRounds() {
         val firstDone = point(2, true, false, false, false)
         assertFalse(firstDone.isPending(PointFilter.SHIFT_PENDING, 1))
@@ -35,6 +44,64 @@ class PointStatusModelsTest {
         assertTrue(earlierMissed.isPending(PointFilter.SHIFT_PENDING, 2))
         assertFalse(earlierMissed.isPending(PointFilter.ROUND_PENDING, 2))
         assertTrue(earlierMissed.isPending(PointFilter.ALL, 2))
+    }
+
+    @Test
+    fun futureRoundStatusesAreHiddenUntilTheirRoundBegins() {
+        val point = point(2, true, false, true, true).copy(
+            slots = listOf(
+                SlotStatus("first done", true),
+                SlotStatus("second pending", false),
+                SlotStatus("third done at 12:00", true),
+                SlotStatus("fourth done at 12:00", true)
+            )
+        )
+        val futureName: (Int) -> String = { "pending $it" }
+
+        assertEquals(
+            listOf("first done", "second pending", "pending 3", "pending 4"),
+            point.slotNamesForDisplay(2, futureName)
+        )
+        assertEquals(
+            listOf("first done", "second pending", "third done at 12:00", "pending 4"),
+            point.slotNamesForDisplay(3, futureName)
+        )
+        assertEquals(
+            listOf("first done", "second pending", "third done at 12:00", "fourth done at 12:00"),
+            point.slotNamesForDisplay(4, futureName)
+        )
+        assertTrue(point.slots[2].done)
+    }
+
+    @Test
+    fun displayedRoundsFollowDeviceTimeAndEachPointFrequency() {
+        val originalZone = TimeZone.getDefault()
+        try {
+            TimeZone.setDefault(TimeZone.getTimeZone("Asia/Shanghai"))
+            fun at(value: String) = ZonedDateTime.parse(value).toInstant().toEpochMilli()
+            val beforeFourHour = at("2026-12-01T12:29:59+08:00[Asia/Shanghai]")
+            val fourHourBoundary = at("2026-12-01T12:30:00+08:00[Asia/Shanghai]")
+            val before = at("2026-12-01T14:29:59+08:00[Asia/Shanghai]")
+            val boundary = at("2026-12-01T14:30:00+08:00[Asia/Shanghai]")
+            val twoHour = point(2, true, true, true, true).copy(
+                slots = (1..4).map { SlotStatus("done $it", true) }
+            )
+            val fourHour = point(4, true, true).copy(
+                slots = (1..2).map { SlotStatus("done $it", true) }
+            )
+            val eightHour = point(8, true).copy(slots = listOf(SlotStatus("done 1", true)))
+            fun shown(point: PointStatusUi, time: Long) =
+                point.slotNamesForDisplay(SlotUtils.getSlotIndex(point.freqHours, time)) { "pending $it" }
+
+            assertEquals(listOf("done 1", "done 2", "done 3", "pending 4"), shown(twoHour, before))
+            assertEquals(listOf("done 1", "done 2", "done 3", "done 4"), shown(twoHour, boundary))
+            assertEquals(listOf("done 1", "pending 2"), shown(fourHour, beforeFourHour))
+            assertEquals(listOf("done 1", "done 2"), shown(fourHour, fourHourBoundary))
+            assertEquals(listOf("done 1"), shown(eightHour, before))
+            assertEquals(listOf("done 1", "done 2", "done 3", "pending 4"), shown(twoHour, before))
+        } finally {
+            TimeZone.setDefault(originalZone)
+        }
     }
 
     @Test

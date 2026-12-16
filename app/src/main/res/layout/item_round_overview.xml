@@ -34,14 +34,12 @@
             android:textSize="16sp"
             android:textStyle="bold" />
 
-        <com.google.android.material.progressindicator.LinearProgressIndicator
+        <LinearLayout
             android:id="@+id/roundIndicator"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="4dp"
             android:layout_marginTop="10dp"
-            app:indicatorColor="@color/primary"
-            app:trackColor="@color/outline_variant"
-            app:trackCornerRadius="2dp"
-            app:trackThickness="4dp" />
+            android:importantForAccessibility="no"
+            android:orientation="horizontal" />
     </LinearLayout>
 </com.google.android.material.card.MaterialCardView>

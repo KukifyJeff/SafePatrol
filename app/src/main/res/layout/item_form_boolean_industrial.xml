@@ -22,7 +22,7 @@
             android:layout_height="wrap_content"
             android:text="• 项目（正常/不正常）"
             android:textColor="@color/text_primary"
-            android:textSize="18sp"
+            android:textSize="14sp"
             android:textStyle="bold" />
 
         <LinearLayout
@@ -39,7 +39,7 @@
                 android:layout_weight="1"
                 android:minHeight="56dp"
                 android:text="正常"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnNg"
@@ -50,7 +50,7 @@
                 android:layout_weight="1"
                 android:minHeight="56dp"
                 android:text="异常"
-                android:textSize="15sp" />
+                android:textSize="14sp" />
         </LinearLayout>
 
         <TextView
@@ -60,7 +60,7 @@
             android:layout_marginTop="6dp"
             android:text="当前：未选择"
             android:textColor="@color/text_secondary"
-            android:textSize="13sp" />
+            android:textSize="10sp" />
 
         <LinearLayout
             android:id="@+id/llRemark"

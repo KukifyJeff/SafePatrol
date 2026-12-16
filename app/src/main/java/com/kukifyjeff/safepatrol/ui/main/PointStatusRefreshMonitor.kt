@@ -1,6 +1,11 @@
 package com.kukifyjeff.safepatrol.ui.main
 
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.os.SystemClock
+import androidx.core.content.ContextCompat
 import androidx.room.InvalidationTracker
 import com.kukifyjeff.safepatrol.AppDatabase
 import com.kukifyjeff.safepatrol.utils.ShiftUtils
@@ -47,6 +52,7 @@ internal class PointStatusClock {
 }
 
 internal class PointStatusRefreshMonitor(
+    private val context: Context,
     db: AppDatabase,
     private val scope: CoroutineScope,
     private val refresh: () -> Unit,
@@ -55,6 +61,11 @@ internal class PointStatusRefreshMonitor(
     private val tracker = db.invalidationTracker
     private var clock = PointStatusClock()
     private var active = false
+    private val timeChangeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (active) refresh()
+        }
+    }
     private val observer = object : InvalidationTracker.Observer(
         "points", "equipments", "check_items", "inspection_records"
     ) {
@@ -70,12 +81,21 @@ internal class PointStatusRefreshMonitor(
         clock = PointStatusClock()
         tick(System.currentTimeMillis())
         tracker.addObserver(observer)
+        ContextCompat.registerReceiver(
+            context, timeChangeReceiver,
+            IntentFilter().apply {
+                addAction(Intent.ACTION_TIME_CHANGED)
+                addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            },
+            ContextCompat.RECEIVER_EXPORTED
+        )
         refresh()
     }
 
     fun stop() {
         active = false
         tracker.removeObserver(observer)
+        context.unregisterReceiver(timeChangeReceiver)
     }
 
     fun tick(now: Long) {
@@ -86,7 +106,7 @@ internal class PointStatusRefreshMonitor(
         }
     }
 
-    fun accept(snapshot: PointStatusSnapshot): Boolean {
+    fun accept(snapshot: StatusSnapshot): Boolean {
         val now = System.currentTimeMillis()
         val zone = ZoneId.systemDefault()
         if (zone.id != snapshot.timeZoneId || now < snapshot.asOf ||

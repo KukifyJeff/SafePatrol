@@ -83,7 +83,7 @@ class InspectionActivity : BaseActivity() {
             }
         }
         window.statusBarColor = ContextCompat.getColor(this, R.color.surface)
-        toolbar.setNavigationOnClickListener { finish() }
+        toolbar.setNavigationOnClickListener { confirmReturn() }
         runningEquipments = intent.getStringArrayListExtra("runningEquipments") ?: arrayListOf()
         val standbyEquipments = intent.getStringArrayListExtra("standbyEquipments") ?: arrayListOf()
         val maintenanceEquipments =
@@ -141,7 +141,9 @@ class InspectionActivity : BaseActivity() {
         }
 
         findViewById<TextView>(R.id.tvHeader).text =
-            getString(R.string.inspection_header, pointName, pointId)
+            pointName?.takeIf { it.isNotBlank() } ?: getString(R.string.inspection_details)
+        findViewById<TextView>(R.id.tvLast).text =
+            getString(R.string.inspection_point_summary, pointId, "-")
 
         rv = findViewById(R.id.rvForm)
 
@@ -164,9 +166,10 @@ class InspectionActivity : BaseActivity() {
                     )
                 }
                 val latest = all.maxByOrNull { it.timestamp }
-                latest?.let { "上次提交：" + hhmm.format(Date(it.timestamp)) } ?: "上次提交：-"
+                latest?.let { hhmm.format(Date(it.timestamp)) } ?: "-"
             }
-            findViewById<TextView>(R.id.tvLast).text = lastText
+            findViewById<TextView>(R.id.tvLast).text =
+                getString(R.string.inspection_point_summary, pointId, lastText)
         }
 
         // 加载检查项并渲染为工业化表单（多设备支持）
@@ -620,21 +623,18 @@ class InspectionActivity : BaseActivity() {
             }
         }
 
-        findViewById<Button>(R.id.btnCancel).setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("确认返回")
-                .setMessage("确定要返回到主界面吗？未保存的数据将丢失。")
-                .setCancelable(false)
-                .setPositiveButton("确定") { _, _ ->
-                    finish()
-                }
-                .setNegativeButton("取消") { dialog, _ ->
-                    dialog.dismiss()
-                }
-                .show()
-        }
         findViewById<Button>(R.id.btnSubmit).setOnClickListener { onSubmit() }
 
+    }
+
+    private fun confirmReturn() {
+        AlertDialog.Builder(this)
+            .setTitle("确认返回")
+            .setMessage("确定要返回到主界面吗？未保存的数据将丢失。")
+            .setCancelable(false)
+            .setPositiveButton("确定") { _, _ -> finish() }
+            .setNegativeButton("取消") { dialog, _ -> dialog.dismiss() }
+            .show()
     }
 
     private fun CheckItemEntity.toRow(): FormRow {

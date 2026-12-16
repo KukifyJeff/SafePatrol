@@ -22,6 +22,15 @@ interface PointDao {
     """)
     suspend fun getFrequenciesByRoute(routeId: String): List<PointFrequency>
 
+    @Query("""
+        SELECT DISTINCT c.freqHours
+        FROM points AS p
+        INNER JOIN equipments AS e ON e.pointId = p.pointId
+        INNER JOIN check_items AS c ON c.equipmentId = e.equipmentId
+        WHERE p.routeId = :routeId
+    """)
+    suspend fun getConfiguredFrequenciesByRoute(routeId: String): List<Int>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertAll(list: List<PointEntity>)
 

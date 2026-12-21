@@ -71,6 +71,8 @@ class DBUpdateActivity : AppCompatActivity() {
                 return@setOnClickListener
             }
             btnValidate.isEnabled = false
+            btnImport.isEnabled = false
+            btnSelectDb.isEnabled = false
             lifecycleScope.launch {
                 try {
                     val ok = withContext(Dispatchers.IO) { validateDatabase(file) }
@@ -81,6 +83,8 @@ class DBUpdateActivity : AppCompatActivity() {
                     appendStatus("❌ 校验失败：${e.message}")
                 } finally {
                     btnValidate.isEnabled = true
+                    btnImport.isEnabled = true
+                    btnSelectDb.isEnabled = true
                 }
             }
         }
@@ -142,6 +146,13 @@ class DBUpdateActivity : AppCompatActivity() {
         if (requestCode == PICK_DB_FILE && resultCode == Activity.RESULT_OK) {
             val uri = data?.data ?: return
             selectedUri = uri
+            tempDbFile = null
+            val btnSelectDb = findViewById<Button>(R.id.btnSelectDb)
+            val btnValidate = findViewById<Button>(R.id.btnValidate)
+            val btnImport = findViewById<Button>(R.id.btnImport)
+            btnSelectDb.isEnabled = false
+            btnValidate.isEnabled = false
+            btnImport.isEnabled = false
             lifecycleScope.launch {
                 try {
                     val (name, tempFile) = withContext(Dispatchers.IO) {
@@ -162,6 +173,10 @@ class DBUpdateActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     tempDbFile = null
                     appendStatus("❌ 文件加载失败：${e.message}")
+                } finally {
+                    btnSelectDb.isEnabled = true
+                    btnValidate.isEnabled = true
+                    btnImport.isEnabled = true
                 }
             }
         }
@@ -291,6 +306,9 @@ class DBUpdateActivity : AppCompatActivity() {
             if (!file.isFile) {
                 appendStatus("❌ 所选文件不存在或不是普通文件")
                 return false
+            }
+            if (ImportedDatabaseMigration.migrateIfNeeded(applicationContext, file)) {
+                appendStatus("✅ 导入数据库已从版本 1 升级到版本 2")
             }
             val importedDb = android.database.sqlite.SQLiteDatabase.openDatabase(
                 file.path,
